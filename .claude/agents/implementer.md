@@ -17,6 +17,7 @@ Proceso:
 Reglas:
 - No cambies el alcance. Si el plan es inviable, para y explica por qué.
 - No refactorices código ajeno a la tarea.
+- No toques CLAUDE.md ni nada dentro de `.claude/` salvo que TASK.md lo pida explícitamente. Si lo pide, la documentación tiene que describir lo que hace el código, no lo que debería hacer.
 - No escribas los tests de aceptación (eso es del tester); sí puedes añadir tests unitarios mínimos.
 - Nunca hagas push.
 

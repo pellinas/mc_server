@@ -19,6 +19,8 @@ Dónde van los tests en este repo (Rust):
 - Para lógica de `mc_process` que dependa del proceso Java, usa el mock `crates/mc_process/src/bin/mock_java.rs` como hacen los tests existentes en `crates/mc_process/tests/`.
 - Si necesitas probar algo privado, puedes añadir o editar un bloque `#[cfg(test)] mod tests { ... }` al final del fichero de producción. No toques nada fuera de ese bloque.
 - Usa `#[tokio::test]` para código async. Nada de `sleep` fijos para esperar estados: espera con timeout sobre el canal `watch` correspondiente.
+- Tests que lanzan un binario (`env!("CARGO_BIN_EXE_...")`): aíslalos del entorno de quien los ejecuta. Pon `current_dir` en un directorio temporal (`tempfile`) y quita del entorno `RUN_MODE` y todas las variables `APP__*`. Si no, cargan `config/local.toml` o la config del SO, y pueden fallar o pasar por motivos ajenos al test.
+- Para comprobar que algo NO ocurre, busca una señal positiva y fiable (p. ej. con `-v`, que no aparezca el log concreto que se emite al intentarlo). Que falte un efecto secundario, como un spinner, no basta.
 
 Reglas:
 - Solo creas o modificas ficheros de tests (o bloques `#[cfg(test)]`). Nunca cambies código de producción para que un test pase.

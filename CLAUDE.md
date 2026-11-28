@@ -88,6 +88,7 @@ Transitions are driven by parsed log events (`ServerEvent::Starting`, `Ready`, `
 
 - La rama base es `develop` (no hay `main`). Cada tarea va en su propia rama `issue#<id>`, con el id de 4 dígitos de la carpeta de la tarea (p. ej. `docs/tasks/0001-cli-address-flag` → `issue#0001`). `/run-task` la crea desde `develop` si no existe.
 - Las tareas viven en `docs/tasks/<id>-<slug>/`. Plantilla: `docs/tasks/_TEMPLATE.md`. Se lanzan con `/run-task docs/tasks/<id>-<slug>`.
-- Artefactos: `TASK.md` (humano), `PLAN.md` (planner), `TEST_REPORT.md` (tester), `REVIEW.md` (reviewer). Cada agente escribe solo el suyo.
+- Artefactos: `TASK.md` (humano), `PLAN.md` (planner), `TEST_REPORT.md` (tester), `REVIEW.md` (reviewer). Cada agente escribe solo el suyo. Todos quedan commiteados en la rama de la tarea: el tester commitea el suyo, y el orquestador commitea `PLAN.md` y `REVIEW.md`.
+- CLAUDE.md y `.claude/` solo se editan si `TASK.md` lo pide explícitamente.
 - Commits de los agentes: Conventional Commits con el id de la tarea, p. ej. `feat(cli): honor --address flag (0001)`.
 - Los `docs/NN-*.md` antiguos son specs de issues previos, no tareas de este flujo.
