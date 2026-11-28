@@ -23,17 +23,25 @@ fn isolate(cmd: &mut Command) {
     }
 }
 
-/// Lanza el binario con cwd en un directorio temporal del sistema y sin
-/// `RUN_MODE`/`APP__*` heredados. `extra` se aplica despues de `isolate`.
+/// Construye el comando con cwd en `dir`, aplica `pre` (simula entorno
+/// heredado), aisla `RUN_MODE`/`APP__*` y, en Unix, la config del SO.
+fn isolated_cmd(args: &[&str], dir: &std::path::Path, pre: &[(&str, &str)]) -> Command {
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mc_cli"));
+    cmd.args(args).current_dir(dir);
+    for (k, v) in pre {
+        cmd.env(k, v);
+    }
+    isolate(&mut cmd);
+    #[cfg(unix)]
+    cmd.env("XDG_CONFIG_HOME", dir).env("HOME", dir);
+    cmd
+}
+
+/// Lanza el binario aislado. `extra` se aplica despues de `isolate`.
 fn run_with_env(args: &[&str], extra: &[(&str, &str)]) -> Output {
     // El TempDir debe seguir vivo hasta que termine `output()`.
     let dir = tempfile::tempdir().expect("tempdir");
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_mc_cli"));
-    cmd.args(args).current_dir(dir.path());
-    isolate(&mut cmd);
-    #[cfg(unix)]
-    cmd.env("XDG_CONFIG_HOME", dir.path())
-        .env("HOME", dir.path());
+    let mut cmd = isolated_cmd(args, dir.path(), &[]);
     for (k, v) in extra {
         cmd.env(k, v);
     }
@@ -92,16 +100,14 @@ fn new_invalid_forms_fail_without_connecting() {
 
 #[test]
 fn inherited_app_vars_are_ignored() {
-    let out = {
-        let dir = tempfile::tempdir().expect("tempdir");
-        let mut cmd = Command::new(env!("CARGO_BIN_EXE_mc_cli"));
-        cmd.args(["-v", "--address", "foo", "status"])
-            .current_dir(dir.path())
-            .env("APP__CLIENT__PORT", "abc")
-            .env("RUN_MODE", "nope");
-        isolate(&mut cmd);
-        cmd.output().expect("spawn mc_cli")
-    };
+    let dir = tempfile::tempdir().expect("tempdir");
+    let out = isolated_cmd(
+        &["-v", "--address", "foo", "status"],
+        dir.path(),
+        &[("APP__CLIENT__PORT", "abc"), ("RUN_MODE", "nope")],
+    )
+    .output()
+    .expect("spawn mc_cli");
     let t = text(&out);
     assert!(!out.status.success(), "{t}");
     assert!(t.contains("foo"), "se debio llegar a validar: {t}");
@@ -146,6 +152,10 @@ fn run_with_env_applies_extra_after_isolation() {
     let t = text(&out);
     assert!(!out.status.success(), "{t}");
     assert!(!t.contains(CONNECT_LOG), "{t}");
+    assert!(
+        t.contains("client.port") || t.contains("abc"),
+        "el error debe venir de la config contaminada: {t}"
+    );
 }
 
 #[test]
