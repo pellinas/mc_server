@@ -233,4 +233,189 @@ mod tests {
         assert!(validate_address("127.0.0.1:1").is_ok());
         assert!(validate_address("127.0.0.1:65535").is_ok());
     }
+
+    use crate::error::AddressReason as R;
+
+    fn reason_of(raw: &str) -> AddressReason {
+        match validate_address(raw) {
+            Err(Error::ErrorInvalidAddress { reason, .. }) => reason,
+            other => panic!("{raw:?}: {other:?}"),
+        }
+    }
+
+    fn assert_reason(cases: &[&str], want: AddressReason) {
+        for raw in cases {
+            assert_eq!(reason_of(raw), want, "{raw}");
+        }
+    }
+
+    #[test]
+    fn scheme_is_rejected_first() {
+        assert_reason(
+            &[
+                "tcp://localhost:7110",
+                "http://127.0.0.1:7110",
+                "tcp://[::1]:7110",
+            ],
+            R::Scheme,
+        );
+    }
+
+    #[test]
+    fn unbracketed_ipv6_is_rejected() {
+        assert_reason(&["::1:7110", "a:b:80"], R::UnbracketedIpv6);
+    }
+
+    #[test]
+    fn bracket_forms() {
+        assert_eq!(validate_address("[::1]:7110").expect("ok"), "[::1]:7110");
+        assert_reason(&["[::1:7110"], R::UnclosedBracket);
+        assert_reason(&["[]:7110", "[localhost]:7110"], R::BracketNotIpv6);
+        assert_reason(&["[::1]", "[::1]7110", "[::1]:"], R::MissingPort);
+        assert_ne!(reason_of("[::1]"), R::PortNotNumber);
+    }
+
+    #[test]
+    fn empty_port_is_missing_port() {
+        assert_reason(&["127.0.0.1:", "localhost:"], R::MissingPort);
+        assert_reason(&["127.0.0.1:abc"], R::PortNotNumber);
+    }
+
+    #[test]
+    fn hostname_syntax() {
+        let label63 = "a".repeat(63);
+        let host253 = [&label63, &label63, &label63, &"a".repeat(61)]
+            .map(String::as_str)
+            .join(".");
+        assert_eq!(host253.len(), 253);
+        let host254 = [&label63, &label63, &label63, &"a".repeat(62)]
+            .map(String::as_str)
+            .join(".");
+        assert_eq!(host254.len(), 254);
+
+        for ok in [
+            "localhost:7110".to_string(),
+            "mc_daemon:7110".to_string(),
+            "mc-server.local:7110".to_string(),
+            "mc.example.com:7110".to_string(),
+            format!("{host253}:80"),
+            format!("{label63}:80"),
+        ] {
+            assert_eq!(validate_address(&ok).expect(&ok), ok);
+        }
+
+        for bad in [
+            "foo/bar:80".to_string(),
+            "a@b:80".to_string(),
+            "münchen.de:80".to_string(),
+            "-a.com:80".to_string(),
+            "a-.com:80".to_string(),
+            "a..b:80".to_string(),
+            ".a:80".to_string(),
+            "a.:80".to_string(),
+            format!("{}:80", "a".repeat(64)),
+            format!("{host254}:80"),
+        ] {
+            assert_eq!(reason_of(&bad), R::InvalidHostname, "{bad}");
+        }
+    }
+
+    #[test]
+    fn whitespace_in_host() {
+        assert_reason(
+            &[
+                " localhost:7110",
+                "local host:7110",
+                "localhost\t:7110",
+                "[ ::1]:7110",
+            ],
+            R::HostWhitespace,
+        );
+    }
+
+    #[test]
+    fn strict_ipv4() {
+        assert_reason(
+            &[
+                "127.1:80",
+                "1.2.3:80",
+                "999.1.1.1:80",
+                "0x7f.0.0.1:80",
+                "010.0.0.1:80",
+            ],
+            R::InvalidIpv4,
+        );
+        assert!(validate_address("127.0.0.1:80").is_ok());
+    }
+
+    #[test]
+    fn bind_addresses_rejected() {
+        assert_reason(
+            &["0.0.0.0:7110", "[::]:7110", "[0:0:0:0:0:0:0:0]:7110"],
+            R::BindAddress,
+        );
+        assert!(R::BindAddress.to_string().contains("127.0.0.1"));
+    }
+
+    #[test]
+    fn valid_forms_returned_unchanged() {
+        for raw in [
+            "localhost:7110",
+            "mc.example.com:25575",
+            "mc_daemon:7110",
+            "127.0.0.1:1",
+            "127.0.0.1:65535",
+            "[::1]:7110",
+        ] {
+            assert_eq!(validate_address(raw).expect(raw), raw);
+        }
+    }
+
+    const ALL: [AddressReason; 13] = [
+        R::MissingSeparator,
+        R::EmptyHost,
+        R::PortNotNumber,
+        R::PortOutOfRange,
+        R::MissingPort,
+        R::Scheme,
+        R::UnbracketedIpv6,
+        R::UnclosedBracket,
+        R::BracketNotIpv6,
+        R::InvalidHostname,
+        R::HostWhitespace,
+        R::InvalidIpv4,
+        R::BindAddress,
+    ];
+
+    // Match exhaustivo: una variante nueva sin ejemplo deja de compilar.
+    fn sample(r: AddressReason) -> &'static str {
+        match r {
+            R::MissingSeparator => "localhost",
+            R::EmptyHost => ":7110",
+            R::PortNotNumber => "127.0.0.1:abc",
+            R::PortOutOfRange => "127.0.0.1:0",
+            R::MissingPort => "127.0.0.1:",
+            R::Scheme => "tcp://localhost:7110",
+            R::UnbracketedIpv6 => "::1:7110",
+            R::UnclosedBracket => "[::1:7110",
+            R::BracketNotIpv6 => "[localhost]:7110",
+            R::InvalidHostname => "foo/bar:80",
+            R::HostWhitespace => "local host:7110",
+            R::InvalidIpv4 => "127.1:80",
+            R::BindAddress => "0.0.0.0:7110",
+        }
+    }
+
+    #[test]
+    fn every_rule_has_its_variant() {
+        for r in ALL {
+            assert_eq!(reason_of(sample(r)), r, "{}", sample(r));
+        }
+    }
+
+    #[test]
+    fn reason_texts_are_distinct() {
+        let texts: std::collections::HashSet<String> = ALL.iter().map(|r| r.to_string()).collect();
+        assert_eq!(texts.len(), ALL.len());
+    }
 }
