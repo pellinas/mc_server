@@ -16,6 +16,8 @@ pub enum Error {
     ErrorSendingMessage(#[from] tokio_util::codec::LinesCodecError),
     #[error("Error building the logger: {0}")]
     ErrorBuildingLogger(#[from] tracing::subscriber::SetGlobalDefaultError),
+    #[error("Invalid daemon address '{value}': {reason}")]
+    ErrorInvalidAddress { value: String, reason: &'static str },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

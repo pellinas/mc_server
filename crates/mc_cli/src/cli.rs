@@ -8,8 +8,13 @@ pub struct Cli {
     #[arg(short, long)]
     pub verbose: bool,
 
-    #[arg(short, long, default_value = "0.0.0.0:8080")]
-    pub address: String,
+    #[arg(
+        short,
+        long,
+        value_name = "HOST:PORT",
+        help = "Daemon address (host:port). Defaults to the address from config ([client] host/port)"
+    )]
+    pub address: Option<String>,
 
     #[command(subcommand)]
     pub command: Option<Commands>,

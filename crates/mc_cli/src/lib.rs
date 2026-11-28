@@ -1,3 +1,4 @@
+pub mod address;
 pub mod cli;
 mod client;
 pub mod commands;

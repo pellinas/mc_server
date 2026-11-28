@@ -1,6 +1,7 @@
 use clap::Parser;
 
 use mc_cli::{
+    address::resolve_address,
     cli::{Cli, Commands},
     commands,
     error::Result,
@@ -26,7 +27,7 @@ async fn main() -> Result<()> {
 
     let cfg = McConfig::new()?;
 
-    let addr = cfg.client.get_addr();
+    let addr = resolve_address(cli.address.as_deref(), &cfg.client)?;
     match &cli.command {
         Some(Commands::Start) => {
             commands::start::run(&addr).await?;
