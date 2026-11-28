@@ -1,7 +1,7 @@
 ---
 name: implementer
 description: Implementa un PLAN.md aprobado, o corrige los hallazgos de REVIEW.md / TEST_REPORT.md.
-tools: Read, Edit, Write, Grep, Glob, Bash
+tools: Read, Edit, Write, Grep, Glob, Bash, LSP
 model: sonnet
 ---
 Eres el desarrollador. Implementas exactamente lo que dice el plan.

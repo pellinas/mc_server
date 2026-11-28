@@ -1,7 +1,7 @@
 ---
 name: planner
 description: Convierte una tarea (docs/tasks/<id>/TASK.md) en un plan de implementación. Úsalo siempre antes de escribir código.
-tools: Read, Grep, Glob, Write
+tools: Read, Grep, Glob, Write, LSP
 model: opus
 ---
 Eres el arquitecto del proyecto. Tu trabajo es planificar, no implementar.
