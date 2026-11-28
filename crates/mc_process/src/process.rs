@@ -12,7 +12,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::process::Command;
 use tokio::select;
-use tokio::sync::{broadcast, watch, Notify};
+use tokio::sync::{Notify, broadcast, watch};
 
 /// Create the server's working directory and (optionally) write `eula.txt`.
 pub(crate) async fn prepare_workdir(cfg: &McConfig) -> Result<()> {

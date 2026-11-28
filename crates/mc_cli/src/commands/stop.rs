@@ -21,7 +21,7 @@ pub async fn run(address: &str) -> Result<()> {
                 println!("  {}", "Minecraft Server Stop".green().bold());
                 println!("  {}", "─".repeat(30).dimmed());
 
-                println!("  {}: {}", "Server stop", msg.to_string().blue().bold());
+                println!("  Server stop: {}", msg.to_string().blue().bold());
 
                 println!("  {}", "─".repeat(30).dimmed());
                 println!();

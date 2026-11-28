@@ -9,7 +9,7 @@ use std::sync::Arc;
 use sysinfo::System;
 use tokio::io::AsyncWriteExt;
 use tokio::process::ChildStdin;
-use tokio::sync::{broadcast, watch, Notify};
+use tokio::sync::{Notify, broadcast, watch};
 
 /// Owner of the Minecraft JVM child process.
 ///
@@ -199,3 +199,5 @@ impl ServerProcess {
         )
     }
 }
+
+pub struct ProcessInstance {}

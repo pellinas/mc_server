@@ -9,9 +9,9 @@ use mc_config::OrphanPolicy;
 use mc_process::pidfile;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 #[cfg(unix)]
 use sysinfo::Signal;
+use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 use tracing::{debug, info, warn};
 
 /// Run the orphan-recovery flow before the actor is spawned.

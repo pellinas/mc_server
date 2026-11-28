@@ -21,7 +21,7 @@ pub mod error;
 ///
 /// Groups all configuration sections required to run and manage
 /// the Minecraft server and its auxiliary tools.
-#[derive(Debug, Serialize, Deserialize, Clone)]
+#[derive(Debug, Serialize, Deserialize, Clone, Default)]
 pub struct McConfig {
     /// Configuration regarding the Java Virtual Machine (JVM).
     #[serde(default)]
@@ -38,17 +38,6 @@ pub struct McConfig {
     /// Daemon-level operational policy.
     #[serde(default)]
     pub daemon: DaemonCfg,
-}
-
-impl Default for McConfig {
-    fn default() -> Self {
-        Self {
-            java: JavaCfg::default(),
-            server: ServerCfg::default(),
-            client: ClientCfg::default(),
-            daemon: DaemonCfg::default(),
-        }
-    }
 }
 
 /// Java execution configuration options.
@@ -262,6 +251,6 @@ impl McConfig {
             .add_source(Environment::with_prefix("APP").separator("__"));
 
         let s = builder.build()?;
-        s.try_deserialize().map_err(|e| Error::from(e))
+        s.try_deserialize().map_err(Error::from)
     }
 }

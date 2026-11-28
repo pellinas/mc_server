@@ -48,9 +48,12 @@ pub async fn server_loop(addr: &str, tx: mpsc::Sender<DaemonCommand>) -> anyhow:
 #[cfg(windows)]
 fn deny_socket_inheritance(listener: &TcpListener) -> std::io::Result<()> {
     use std::os::windows::io::AsRawSocket;
-    use windows_sys::Win32::Foundation::{SetHandleInformation, HANDLE, HANDLE_FLAG_INHERIT};
+    use windows_sys::Win32::Foundation::{HANDLE, HANDLE_FLAG_INHERIT, SetHandleInformation};
 
     let handle = listener.as_raw_socket() as HANDLE;
+    // SAFETY: `handle` es el socket vivo de `listener`, que sigue prestado durante
+    // toda la llamada; SetHandleInformation solo cambia sus flags de herencia.
+    #[allow(unsafe_code)]
     let ok = unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) };
     if ok == 0 {
         return Err(std::io::Error::last_os_error());

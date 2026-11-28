@@ -12,14 +12,8 @@ pub async fn wait_for_state(
             return Ok(());
         }
 
-        match target {
-            ServerState::Stopped => {
-                if current == ServerState::Crashed {
-                    return Ok(());
-                }
-            }
-
-            _ => {}
+        if target == ServerState::Stopped && current == ServerState::Crashed {
+            return Ok(());
         }
 
         if current == ServerState::Crashed {

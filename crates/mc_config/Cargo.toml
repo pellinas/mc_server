@@ -9,3 +9,6 @@ dotenvy = "0.15"
 config = "0.15"
 thiserror = "2"
 directories = "6"
+
+[lints]
+workspace = true

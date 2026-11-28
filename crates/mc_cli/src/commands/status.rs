@@ -21,11 +21,7 @@ pub async fn run(address: &str) -> Result<()> {
                 println!("  {}", "Minecraft Server Status".green().bold());
                 println!("  {}", "─".repeat(30).dimmed());
 
-                println!(
-                    "  {}: {}",
-                    "Server status",
-                    status.to_string().blue().bold()
-                );
+                println!("  Server status: {}", status.to_string().blue().bold());
 
                 println!("  {}", "─".repeat(30).dimmed());
                 println!();

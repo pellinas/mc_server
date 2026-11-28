@@ -22,7 +22,7 @@ pub async fn run(address: &str) -> Result<()> {
 
                 println!("  {}: {}", "Version".bold(), start.version.cyan());
 
-                let full_addr = format!("{}", start.address);
+                let full_addr = start.address.to_string();
                 println!("  {}: {}", "Address".bold(), full_addr.yellow().bold());
 
                 println!("  {}", "─".repeat(30).dimmed());

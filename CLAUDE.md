@@ -27,6 +27,16 @@ cargo test -p mc_process --test integration_test test_start_version_detection
 docker compose up --build
 ```
 
+### Verificación (debe estar en verde antes y después de cada cambio)
+
+```bash
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Los lints están definidos una sola vez en `[workspace.lints]` del `Cargo.toml` raíz y cada crate los hereda con `[lints] workspace = true`. Para silenciar un lint concreto usa `#[allow(clippy::…)]` en el sitio, con un comentario del motivo; no lo quites del workspace. `unsafe_code` está denegado: cualquier `unsafe` nuevo necesita `#[allow(unsafe_code)]` y un comentario `// SAFETY:`.
+
 The daemon and CLI both call `McConfig::new()` at startup, so the CLI must be run from a working directory where the same config layer resolves (see Configuration below). The CLI's `--address` flag (default `0.0.0.0:8080`) is currently **ignored** — the address comes from `cfg.client.get_addr()`. If you want a different daemon address, set it via config, not the flag.
 
 ## Architecture
@@ -64,3 +74,20 @@ Transitions are driven by parsed log events (`ServerEvent::Starting`, `Ready`, `
 - `anyhow::Result` in the daemon binary boundary; `thiserror`-based crate-local `Error` types inside `mc_process` and `mc_cli`. Don't replace one with the other without reason.
 - The actor uses `oneshot::Sender<Result<…, String>>` for replies — errors are stringified at the actor boundary because they cross the TCP wire. Inside `mc_process`, keep the typed `Error`.
 - `kill_on_drop(true)` is set on the child; do not remove it without arranging an alternative shutdown path.
+- No `unwrap()` en código nuevo fuera de tests. Para invariantes reales (p. ej. una regex constante) usa `expect("motivo")`.
+
+## Prohibido
+
+- Hacer `git push`, merge, o borrar/reescribir ramas. El push y el merge los hace el humano.
+- Leer o modificar `.env` y `config/local.toml` (secretos y overrides locales).
+- Añadir dependencias sin justificarlo en el PLAN.md de la tarea.
+- Cambiar los tipos de `mc_types` / el protocolo TCP sin que la tarea lo pida: CLI y daemon deben seguir siendo compatibles.
+- Usar `sleep` fijos en tests para esperar estados; espera sobre el `watch` con timeout.
+
+## Flujo de tareas con agentes
+
+- La rama base es `develop` (no hay `main`). Cada tarea va en su propia rama `issue#<id>`, con el id de 4 dígitos de la carpeta de la tarea (p. ej. `docs/tasks/0001-cli-address-flag` → `issue#0001`). `/run-task` la crea desde `develop` si no existe.
+- Las tareas viven en `docs/tasks/<id>-<slug>/`. Plantilla: `docs/tasks/_TEMPLATE.md`. Se lanzan con `/run-task docs/tasks/<id>-<slug>`.
+- Artefactos: `TASK.md` (humano), `PLAN.md` (planner), `TEST_REPORT.md` (tester), `REVIEW.md` (reviewer). Cada agente escribe solo el suyo.
+- Commits de los agentes: Conventional Commits con el id de la tarea, p. ej. `feat(cli): honor --address flag (0001)`.
+- Los `docs/NN-*.md` antiguos son specs de issues previos, no tareas de este flujo.

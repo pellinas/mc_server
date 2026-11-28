@@ -5,7 +5,7 @@ use mc_types::server::{event::ServerEvent, state::ServerState};
 use mc_types::tcp::schemas::Op;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{mpsc, oneshot};
-use tokio::time::{timeout, Duration};
+use tokio::time::{Duration, timeout};
 use tracing::{debug, info, warn};
 
 pub enum DaemonCommand {
@@ -80,7 +80,9 @@ async fn start(
                             wait_for_state(state_rx, ServerState::Stopped),
                         )
                         .await;
-                        Err(format!("Timeout: el servidor tardó más de {start_timeout}s en arrancar."))
+                        Err(format!(
+                            "Timeout: el servidor tardó más de {start_timeout}s en arrancar."
+                        ))
                     }
                 };
 
@@ -101,11 +103,11 @@ async fn stop(
         return;
     }
 
-    if matches!(current_state, ServerState::Running | ServerState::Starting) {
-        if let Err(e) = srv.stop().await {
-            let _ = reply.send(Err(e.to_string()));
-            return;
-        }
+    if matches!(current_state, ServerState::Running | ServerState::Starting)
+        && let Err(e) = srv.stop().await
+    {
+        let _ = reply.send(Err(e.to_string()));
+        return;
     }
 
     let state_rx = srv.state();
@@ -143,7 +145,7 @@ async fn stop(
 }
 
 fn status(srv: &ServerProcess, reply: oneshot::Sender<ServerState>) {
-    let status = srv.state().borrow().clone();
+    let status = *srv.state().borrow();
     let _ = reply.send(status);
 }
 

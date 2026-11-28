@@ -7,3 +7,16 @@ members = [
     "crates/mc_types"
 ]
 resolver = "2"
+
+# Lints compartidos por todos los crates (cada crate los hereda con `[lints] workspace = true`).
+# Comando de referencia: cargo clippy --workspace --all-targets -- -D warnings
+[workspace.lints.rust]
+unsafe_code = "deny"          # el único bloque unsafe (tcp.rs) lleva #[allow] + comentario SAFETY
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+await_holding_lock = "deny"   # nunca mantener un Mutex std a través de un .await
+large_futures = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
