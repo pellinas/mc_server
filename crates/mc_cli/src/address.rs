@@ -1,3 +1,5 @@
+use std::net::{Ipv4Addr, Ipv6Addr};
+
 use mc_config::ClientCfg;
 
 use crate::error::{AddressReason, Error, Result};
@@ -9,24 +11,109 @@ fn invalid(raw: &str, reason: AddressReason) -> Error {
     }
 }
 
-/// Valida el formato `host:puerto`. El host no se valida como IP para
-/// aceptar hostnames; el valor se devuelve sin modificar.
-pub fn validate_address(raw: &str) -> Result<String> {
-    let (host, port) = raw
-        .rsplit_once(':')
-        .ok_or_else(|| invalid(raw, AddressReason::MissingSeparator))?;
+enum HostPart<'a> {
+    Bracketed(&'a str),
+    Plain(&'a str),
+}
 
-    if host.trim().is_empty() {
+/// Valida `host:puerto` o `[ipv6]:puerto`. Reglas, en este orden (la primera
+/// que falla decide el motivo): esquema `://`; estructura (corchetes,
+/// separador, puerto presente); host (espacios, IPv6 entre corchetes, IPv4
+/// estricta, sintaxis de hostname, direcciones de escucha); puerto decimal
+/// 1-65535. No resuelve DNS; el valor se devuelve sin modificar.
+pub fn validate_address(raw: &str) -> Result<String> {
+    if raw.contains("://") {
+        return Err(invalid(raw, AddressReason::Scheme));
+    }
+
+    let (host, port) = split_host_port(raw)?;
+    match host {
+        HostPart::Bracketed(inner) => check_bracketed(raw, inner)?,
+        HostPart::Plain(host) => check_plain_host(raw, host)?,
+    }
+    check_port(raw, port)?;
+    Ok(raw.to_string())
+}
+
+fn split_host_port(raw: &str) -> Result<(HostPart<'_>, &str)> {
+    if let Some(after) = raw.strip_prefix('[') {
+        let (inner, rest) = after
+            .split_once(']')
+            .ok_or_else(|| invalid(raw, AddressReason::UnclosedBracket))?;
+        let port = rest
+            .strip_prefix(':')
+            .ok_or_else(|| invalid(raw, AddressReason::MissingPort))?;
+        Ok((HostPart::Bracketed(inner), port))
+    } else {
+        let (host, port) = raw
+            .rsplit_once(':')
+            .ok_or_else(|| invalid(raw, AddressReason::MissingSeparator))?;
+        Ok((HostPart::Plain(host), port))
+    }
+}
+
+fn check_bracketed(raw: &str, inner: &str) -> Result<()> {
+    if inner.chars().any(char::is_whitespace) {
+        return Err(invalid(raw, AddressReason::HostWhitespace));
+    }
+    let ip = inner
+        .parse::<Ipv6Addr>()
+        .map_err(|_| invalid(raw, AddressReason::BracketNotIpv6))?;
+    if ip.is_unspecified() {
+        return Err(invalid(raw, AddressReason::BindAddress));
+    }
+    Ok(())
+}
+
+fn check_plain_host(raw: &str, host: &str) -> Result<()> {
+    if host.is_empty() {
         return Err(invalid(raw, AddressReason::EmptyHost));
     }
-
-    // u16::from_str acepta un '+' inicial, por eso se comprueban los dígitos antes.
-    if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(invalid(raw, AddressReason::PortNotNumber));
+    if host.chars().any(char::is_whitespace) {
+        return Err(invalid(raw, AddressReason::HostWhitespace));
+    }
+    if host.contains(':') {
+        return Err(invalid(raw, AddressReason::UnbracketedIpv6));
     }
 
+    // Última etiqueta numérica: el host entero tiene que ser una IPv4 completa.
+    let last = host.rsplit('.').next().unwrap_or_default();
+    if !last.is_empty() && last.bytes().all(|b| b.is_ascii_digit()) {
+        let ip = host
+            .parse::<Ipv4Addr>()
+            .map_err(|_| invalid(raw, AddressReason::InvalidIpv4))?;
+        if ip.is_unspecified() {
+            return Err(invalid(raw, AddressReason::BindAddress));
+        }
+        return Ok(());
+    }
+
+    if !is_valid_hostname(host) {
+        return Err(invalid(raw, AddressReason::InvalidHostname));
+    }
+    Ok(())
+}
+
+fn is_valid_hostname(host: &str) -> bool {
+    host.len() <= 253
+        && host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+        && host
+            .split('.')
+            .all(|l| (1..=63).contains(&l.len()) && !l.starts_with('-') && !l.ends_with('-'))
+}
+
+fn check_port(raw: &str, port: &str) -> Result<()> {
+    if port.is_empty() {
+        return Err(invalid(raw, AddressReason::MissingPort));
+    }
+    // u16::from_str acepta un '+' inicial, por eso se comprueban los dígitos antes.
+    if !port.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(invalid(raw, AddressReason::PortNotNumber));
+    }
     match port.parse::<u16>() {
-        Ok(p) if p != 0 => Ok(raw.to_string()),
+        Ok(p) if p != 0 => Ok(()),
         _ => Err(invalid(raw, AddressReason::PortOutOfRange)),
     }
 }
