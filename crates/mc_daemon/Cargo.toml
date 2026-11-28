@@ -26,13 +26,15 @@ anyhow = "1.0"
 sysinfo = "0.37.2"
 dunce = "1.0"
 
-[target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Foundation"] }
-
 # McServer
 mc_process = { path = "../mc_process" }
 mc_config = { path = "../mc_config" }
 mc_types = { path = "../mc_types" }
+
+# Solo Windows. Va al final a propósito: todo lo que quede debajo de esta
+# cabecera hasta la siguiente tabla pasa a ser dependencia solo de Windows.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Foundation"] }
 
 [lints]
 workspace = true
