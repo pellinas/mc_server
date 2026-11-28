@@ -59,7 +59,8 @@ fn check_bracketed(raw: &str, inner: &str) -> Result<()> {
     let ip = inner
         .parse::<Ipv6Addr>()
         .map_err(|_| invalid(raw, AddressReason::BracketNotIpv6))?;
-    if ip.is_unspecified() {
+    // `to_ipv4_mapped` (no `to_ipv4`): solo `::ffff:a.b.c.d`, sin formas obsoletas.
+    if ip.is_unspecified() || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_unspecified()) {
         return Err(invalid(raw, AddressReason::BindAddress));
     }
     Ok(())
@@ -351,9 +352,20 @@ mod tests {
     #[test]
     fn bind_addresses_rejected() {
         assert_reason(
-            &["0.0.0.0:7110", "[::]:7110", "[0:0:0:0:0:0:0:0]:7110"],
+            &[
+                "0.0.0.0:7110",
+                "[::]:7110",
+                "[0:0:0:0:0:0:0:0]:7110",
+                "[::ffff:0.0.0.0]:7110",
+                "[::ffff:0:0]:7110",
+                "[0:0:0:0:0:ffff:0:0]:7110",
+                "[::FFFF:0.0.0.0]:7110",
+            ],
             R::BindAddress,
         );
+        for raw in ["[::ffff:127.0.0.1]:7110", "[::ffff:0.0.0.1]:7110"] {
+            assert_eq!(validate_address(raw).expect(raw), raw);
+        }
         assert!(R::BindAddress.to_string().contains("127.0.0.1"));
     }
 
