@@ -93,6 +93,7 @@ fn new_invalid_forms_fail_without_connecting() {
         "::1:7110",
         "tcp://localhost:7110",
         "127.0.0.1:",
+        "[::ffff:0.0.0.0]:7110",
     ] {
         assert_rejected_without_connecting(addr);
     }

@@ -30,3 +30,11 @@ Ninguno. `valid_forms_are_returned_unchanged` fallaba a propósito antes del pas
 - `inherited_app_vars_are_ignored` ahora usa el helper común `isolated_cmd` (mismo aislamiento que `run_with_env`, incluidos `XDG_CONFIG_HOME`/`HOME` en Unix); las variables contaminadas se ponen antes de `isolate`.
 - `run_with_env_applies_extra_after_isolation` exige que la salida contenga `client.port` o `abc`.
 - Verificación manual CA11 repetida con `APP__CLIENT__PORT=abc RUN_MODE=nope cargo test -p mc_cli --test address_flag`: 12 passed, 0 failed. fmt, clippy y `cargo test --workspace` en verde.
+
+## Ronda 3 (IPv4 mapeada sin especificar)
+VEREDICTO ronda 3: PASA
+
+- Ampliación → e2e: `new_invalid_forms_fail_without_connecting` incluye ahora `[::ffff:0.0.0.0]:7110` (falla, la salida contiene el valor, no aparece el intento de conexión ni "Getting status"). Los tests unitarios de `BindAddress` mapeado son del implementer (commit 15b4319).
+- Verificación manual CA11 con entorno contaminado (`APP__CLIENT__PORT=abc RUN_MODE=nope cargo test -p mc_cli --test address_flag`, Git Bash): 12 passed, 0 failed.
+- `cargo fmt --all --check`: OK. `cargo clippy --workspace --all-targets -- -D warnings`: OK. `cargo test --workspace`: OK, sin fallos (mc_cli: 22 unitarios + 12 integración; mc_process: 3 + 5; mc_types: 5).
+- Fallos: ninguno.
