@@ -54,7 +54,7 @@
    3. **Host con corchetes** (`inner`), en este orden:
       1. algún `char::is_whitespace` → `HostWhitespace` (CA5 dice "en cualquier posición");
       2. `inner.parse::<Ipv6Addr>()` falla → `BracketNotIpv6` (`[]`, `[localhost]`, y también la zona `%eth0`, que `Ipv6Addr` no acepta y queda fuera de alcance);
-      3. `is_unspecified()` → `BindAddress` (`[::]`, `[0:0:0:0:0:0:0:0]`, `[::0]`).
+      3. `is_unspecified()` → `BindAddress` (`[::]`, `[0:0:0:0:0:0:0:0]`, `[::0]`). La ronda 3 amplía esta comprobación a la forma mapeada a IPv4 (ver "Ampliación (ronda 3)").
    4. **Host sin corchetes**, en este orden:
       1. `host.is_empty()` → `EmptyHost` (`:7110`).
       2. algún `char::is_whitespace` → `HostWhitespace`. Con esto, `"   :7110"` da este motivo en vez de `EmptyHost`. Sigue rechazado, que es lo que comprueban los tests de la 0001.
@@ -94,7 +94,7 @@
 5. **CLAUDE.md:40.** Sustituir el paréntesis "(hostnames allowed, IPv6 only in brackets, port 1-65535)" por una descripción fiel. Propuesta:
    > The CLI's `--address` / `-a` flag is optional: if given, it takes priority over the `[client]` config and is checked by `mc_cli::address::validate_address` before any connection is attempted. Accepted forms: `host:port`, where host is either a full dotted-decimal IPv4 (`127.1`, hex and leading-zero forms are rejected) or an ASCII hostname (dot-separated labels of 1-63 chars from `[A-Za-z0-9_-]`, no leading/trailing `-`, no empty labels or trailing dot, max 253 chars); or `[ipv6]:port` (IPv6 must be bracketed; zone ids are rejected). Rejected outright: a scheme (`tcp://…`), whitespace in the host, and the unspecified/bind addresses `0.0.0.0` / `[::]`. The port is mandatory and must be decimal 1-65535. Each rejection carries its own `AddressReason`. The value is passed through unchanged and is not resolved at validation time; without the flag the address comes from `cfg.client.get_addr()` and is not validated.
 
-   Se conservan la primera frase de la línea (la de `McConfig::new()`) y el ejemplo final.
+   Se conservan la primera frase de la línea (la de `McConfig::new()`) y el ejemplo final. En la ronda 3 se ajusta la parte de las direcciones de escucha (ver "Ampliación (ronda 3)").
    - Verificación: `rg "IPv6 only in brackets" CLAUDE.md` no devuelve nada. El reviewer comprueba que cada regla del texto tiene su rama en `validate_address` y que el código no tiene reglas que el texto no mencione.
 
 6. **Tests de integración (tester)** en `crates/mc_cli/tests/address_flag.rs`:
@@ -145,7 +145,7 @@ Unitarios en `crates/mc_cli/src/address.rs` (`mod tests`, implementador). Compar
     - un host de 254 caracteres con etiquetas válidas (p. ej. `[a×63, a×63, a×63, a×62].join(".")`).
 - **CA5** `whitespace_in_host`: ` localhost:7110`, `local host:7110`, `localhost\t:7110` y `[ ::1]:7110` → `HostWhitespace`.
 - **CA6** `strict_ipv4`: `127.1:80`, `1.2.3:80`, `999.1.1.1:80`, `0x7f.0.0.1:80` y `010.0.0.1:80` → `InvalidIpv4`. `127.0.0.1:80` es `Ok`.
-- **CA7** `bind_addresses_rejected`: `0.0.0.0:7110`, `[::]:7110` y `[0:0:0:0:0:0:0:0]:7110` → `BindAddress`. Además, `AddressReason::BindAddress.to_string()` contiene `127.0.0.1` (el motivo sugiere usarla).
+- **CA7** `bind_addresses_rejected`: `0.0.0.0:7110`, `[::]:7110` y `[0:0:0:0:0:0:0:0]:7110` → `BindAddress`. Además, `AddressReason::BindAddress.to_string()` contiene `127.0.0.1` (el motivo sugiere usarla). La ronda 3 añade las formas mapeadas a IPv4 (ver "Ampliación (ronda 3)").
 - **CA8** `valid_forms_returned_unchanged`: `localhost:7110`, `mc.example.com:25575`, `mc_daemon:7110`, `127.0.0.1:1`, `127.0.0.1:65535` y `[::1]:7110` → `Ok(x) == x`. El test que ya existe, `invalid_addresses_are_rejected_with_value_in_message`, se mantiene y comprueba que `err.to_string()` (Display) contiene `'<entrada>'`. Junto con `tests/address_flag.rs::extra_invalid_forms_are_rejected`, cubre que "lo que ya se rechazaba sigue rechazándose".
 - **CA9** `every_rule_has_its_variant`:
   - Una tabla `(entrada, variante esperada)` con al menos un caso por cada variante de `AddressReason`, incluidas las de puerto y formato de la 0001 (`localhost` → `MissingSeparator`, `:7110` → `EmptyHost`, `127.0.0.1:abc` → `PortNotNumber`, `127.0.0.1:0` → `PortOutOfRange`) y `MissingPort`.
@@ -172,6 +172,30 @@ Integración en `crates/mc_cli/tests/address_flag.rs` (tester):
     - no comprobar el texto ni el código exacto del error de conexión, porque la 0003 los cambia.
 - Además: `valid_forms_are_returned_unchanged` con la lista de CA8, sin `0.0.0.0:65535`.
 
+## Ampliación (ronda 3)
+Alcance añadido por el usuario a partir del hallazgo bajo de REVIEW.md, ronda 2 (`crates/mc_cli/src/address.rs:62`). La dirección no especificada mapeada a IPv4 también es una dirección de escucha y se rechaza con `AddressReason::BindAddress`. El resto del plan ya está implementado y aprobado, y no cambia.
+
+1. **Código** (`crates/mc_cli/src/address.rs`, `check_bracketed`, implementador). La condición de la línea 62 pasa de `ip.is_unspecified()` a:
+   ```rust
+   if ip.is_unspecified() || ip.to_ipv4_mapped().is_some_and(|v4| v4.is_unspecified()) {
+   ```
+   - Hay que usar `to_ipv4_mapped()` (solo `::ffff:a.b.c.d`) y **no** `to_ipv4()`, que también convierte las formas "compatibles con IPv4", hoy obsoletas: `::1` daría `0.0.0.1`, lo que confundiría la regla.
+   - No hace falta variante nueva ni cambiar el texto de `BindAddress`. Sigue diciendo que son direcciones de escucha y sugiere `127.0.0.1`, y `reason_texts_are_distinct` no se ve afectado.
+   - `check_plain_host` no cambia, porque las formas mapeadas solo pueden escribirse entre corchetes.
+   - Verificación: `cargo clippy -p mc_cli --all-targets -- -D warnings` en verde.
+2. **Test unitario `bind_addresses_rejected`** (implementador):
+   - Casos nuevos → `BindAddress`: `[::ffff:0.0.0.0]:7110`, `[::ffff:0:0]:7110`, `[0:0:0:0:0:ffff:0:0]:7110` y `[::FFFF:0.0.0.0]:7110` (en mayúsculas).
+   - Controles para comprobar que la regla no rechaza de más, que deben ser `Ok` e iguales a la entrada: `[::ffff:127.0.0.1]:7110` y `[::ffff:0.0.0.1]:7110`.
+   - Verificación: `cargo test -p mc_cli --lib address`.
+3. **Caso e2e** (tester; recomendable porque cuesta muy poco): añadir `[::ffff:0.0.0.0]:7110` a la lista de `new_invalid_forms_fail_without_connecting` en `crates/mc_cli/tests/address_flag.rs`. Igual que los demás, comprueba `!success`, que aparece el valor y que no aparece `Attempting to establish TCP connection`. El valor no tiene caracteres que `Debug` escape, así que el `contains` del valor funciona.
+   - Verificación: `cargo test -p mc_cli --test address_flag`.
+4. **CLAUDE.md:40 (CA10).** Hace falta ajustarlo: ahora dice "the unspecified/bind addresses `0.0.0.0` / `[::]`", y eso ya no describe todo lo que se rechaza. Cambiar ese fragmento por:
+   > the unspecified/bind addresses `0.0.0.0` / `[::]` in any spelling, including the IPv4-mapped `[::ffff:0.0.0.0]`
+
+   El resto de la línea queda igual.
+   - Verificación: `rg "ffff:0.0.0.0" CLAUDE.md` encuentra la línea 40. El reviewer comprueba que el texto coincide con `check_bracketed` y `check_plain_host`.
+5. **Verificación final**: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` y `cargo test --workspace`.
+
 ## Riesgos
 - **El motivo no se ve en consola hasta la 0003 (aceptado por el usuario).** `main` devuelve `Result` y Rust imprime el error con `Debug`. Con el enum, la salida será `Error: ErrorInvalidAddress { value: "foo", reason: MissingSeparator }`: se ve el nombre de la variante, no el texto de `Display`. TASK.md pide "un motivo claro". El nombre de la variante lo identifica, pero el texto completo solo saldrá cuando la 0003 imprima con `Display`. Por eso los tests e2e solo buscan el valor recibido.
 - **Cambio de tipo público en `mc_cli`.** `ErrorInvalidAddress.reason` pasa de `&'static str` a `AddressReason`. Es un tipo interno de `mc_cli`: no afecta a `mc_types`, al protocolo ni al daemon, y ningún otro crate lo usa (solo se construye en `address.rs`).
@@ -182,10 +206,11 @@ Integración en `crates/mc_cli/tests/address_flag.rs` (tester):
 - **El orden decide el motivo.** Si una entrada viola varias reglas, el motivo depende del orden del paso 2. Por ejemplo, `0.0.0.0:abc` da `BindAddress` y `host:7110:` da `UnbracketedIpv6`. Los tests de CA9 usan entradas que violan una sola regla, salvo cuando se prueba el orden a propósito (CA1).
 - **Un solo motivo para CA4.** El texto de `InvalidHostname` resume todas las reglas, pero no dice cuál falló. Es la decisión del usuario.
 - **ANSI con `-v`.** `FmtSubscriber` colorea el nivel y los campos, pero el texto `Attempting to establish TCP connection` sale seguido, así que el `contains` funciona.
-- **IPv4 mapeada sin especificar** (`[::ffff:0.0.0.0]`). `Ipv6Addr::is_unspecified` la considera especificada y CA7 no la menciona. El plan no la rechaza para no ampliar el alcance. Si se quisiera, bastaría con `to_ipv4_mapped().is_some_and(|v4| v4.is_unspecified())`.
+- ~~**IPv4 mapeada sin especificar** (`[::ffff:0.0.0.0]`)~~. **Resuelto en la ronda 3**: se rechaza con `BindAddress` (ver "Ampliación (ronda 3)").
 
 ## Preguntas abiertas
 Ninguna. Decisiones tomadas por el usuario (ya incorporadas al plan):
 1. **Representación de los motivos:** enum público `AddressReason` en `mc_cli::error`, con su texto por `Display`. `ErrorInvalidAddress { value: String, reason: AddressReason }`. Los tests unitarios comparan variantes. Se acepta que, hasta la 0003, la consola muestre el nombre de la variante (`Debug`).
 2. **Puerto vacío:** una sola variante, `MissingPort`, distinta de `PortNotNumber`, para `[::1]`, `[::1]7110`, `127.0.0.1:` y `[::1]:`.
 3. **CA4:** un único motivo, `InvalidHostname`, que cubre caracteres, longitud total, longitud de etiqueta y guiones, con un texto que resume las reglas.
+4. **Ronda 3:** la dirección no especificada mapeada a IPv4 (`[::ffff:0.0.0.0]` y formas equivalentes) se rechaza con `BindAddress`.
