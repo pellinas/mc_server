@@ -39,6 +39,11 @@ pub enum Error {
     ErrorBuildingLogger(#[from] tracing::subscriber::SetGlobalDefaultError),
     #[error("{message}")]
     ErrorDaemonResponse { message: String },
+    #[error("unexpected response from daemon to '{command}': got {got} payload")]
+    ErrorUnexpectedResponse {
+        command: &'static str,
+        got: &'static str,
+    },
     #[error("invalid daemon address '{value}': {reason}")]
     ErrorInvalidAddress {
         value: String,
@@ -60,6 +65,7 @@ impl Error {
             | Error::ErrorReadingResponse { .. }
             | Error::ErrorConnectionClosed { .. }
             | Error::ErrorDaemonResponse { .. }
+            | Error::ErrorUnexpectedResponse { .. }
             | Error::ErrorBuildingLogger(_) => EXIT_FAILURE,
         }
     }
@@ -85,6 +91,7 @@ impl Error {
             | Error::ErrorReadingResponse { .. }
             | Error::ErrorConnectionClosed { .. }
             | Error::ErrorDaemonResponse { .. }
+            | Error::ErrorUnexpectedResponse { .. }
             | Error::ErrorBuildingLogger(_) => None,
         }
     }
@@ -208,6 +215,25 @@ mod daemon_response_tests {
             message: "boom".into(),
         };
         assert_eq!(e.to_string(), "boom");
+        assert_eq!(e.exit_code(), EXIT_FAILURE);
+        assert!(e.hint().is_none());
+    }
+}
+
+#[cfg(test)]
+mod unexpected_response_tests {
+    use super::*;
+
+    #[test]
+    fn unexpected_response_message_exit_code_and_hint() {
+        let e = Error::ErrorUnexpectedResponse {
+            command: "status",
+            got: "op",
+        };
+        assert_eq!(
+            e.to_string(),
+            "unexpected response from daemon to 'status': got op payload"
+        );
         assert_eq!(e.exit_code(), EXIT_FAILURE);
         assert!(e.hint().is_none());
     }

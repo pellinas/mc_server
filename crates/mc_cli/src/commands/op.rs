@@ -1,5 +1,9 @@
+use crate::commands::payload_kind;
 use crate::utils::run_task;
-use crate::{client::TcpClient, error::Result};
+use crate::{
+    client::TcpClient,
+    error::{Error, Result},
+};
 use colored::Colorize;
 use mc_types::tcp::protocol::{ResponsePayload, TcpRequest, TcpResponse};
 use mc_types::tcp::schemas::Op;
@@ -27,7 +31,12 @@ pub async fn run(address: &str, player: String, op: bool) -> Result<()> {
             println!("  {}", "─".repeat(30).dimmed());
             println!();
         }
-        _ => tracing::error!("Server returned invalid response."),
+        other => {
+            return Err(Error::ErrorUnexpectedResponse {
+                command: "op",
+                got: payload_kind(&other),
+            });
+        }
     }
 
     Ok(())
