@@ -406,6 +406,35 @@ mod tests {
         }
     }
 
+    /// Match exhaustivo: al añadir una variante el compilador obliga a darle
+    /// un índice aquí; hay que subir también `COUNT` y añadirla a `ALL`.
+    fn idx(r: AddressReason) -> usize {
+        match r {
+            R::MissingSeparator => 0,
+            R::EmptyHost => 1,
+            R::PortNotNumber => 2,
+            R::PortOutOfRange => 3,
+            R::MissingPort => 4,
+            R::Scheme => 5,
+            R::UnbracketedIpv6 => 6,
+            R::UnclosedBracket => 7,
+            R::BracketNotIpv6 => 8,
+            R::InvalidHostname => 9,
+            R::HostWhitespace => 10,
+            R::InvalidIpv4 => 11,
+            R::BindAddress => 12,
+        }
+    }
+    const COUNT: usize = 13;
+
+    #[test]
+    fn all_lists_every_variant_in_order() {
+        assert_eq!(ALL.len(), COUNT);
+        for (i, r) in ALL.into_iter().enumerate() {
+            assert_eq!(idx(r), i, "{r:?} fuera de sitio en ALL");
+        }
+    }
+
     #[test]
     fn every_rule_has_its_variant() {
         for r in ALL {
