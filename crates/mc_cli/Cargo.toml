@@ -32,5 +32,8 @@ serde_json = "1.0"
 mc_config = { path = "../mc_config" }
 mc_types = { path = "../mc_types" }
 
+[dev-dependencies]
+tempfile = "3"
+
 [lints]
 workspace = true

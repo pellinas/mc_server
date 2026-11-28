@@ -1,8 +1,8 @@
 use mc_config::ClientCfg;
 
-use crate::error::{Error, Result};
+use crate::error::{AddressReason, Error, Result};
 
-fn invalid(raw: &str, reason: &'static str) -> Error {
+fn invalid(raw: &str, reason: AddressReason) -> Error {
     Error::ErrorInvalidAddress {
         value: raw.to_string(),
         reason,
@@ -14,20 +14,20 @@ fn invalid(raw: &str, reason: &'static str) -> Error {
 pub fn validate_address(raw: &str) -> Result<String> {
     let (host, port) = raw
         .rsplit_once(':')
-        .ok_or_else(|| invalid(raw, "missing ':' separator (expected host:port)"))?;
+        .ok_or_else(|| invalid(raw, AddressReason::MissingSeparator))?;
 
     if host.trim().is_empty() {
-        return Err(invalid(raw, "empty host"));
+        return Err(invalid(raw, AddressReason::EmptyHost));
     }
 
     // u16::from_str acepta un '+' inicial, por eso se comprueban los dígitos antes.
     if port.is_empty() || !port.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(invalid(raw, "port is not a number"));
+        return Err(invalid(raw, AddressReason::PortNotNumber));
     }
 
     match port.parse::<u16>() {
         Ok(p) if p != 0 => Ok(raw.to_string()),
-        _ => Err(invalid(raw, "port out of range 1-65535")),
+        _ => Err(invalid(raw, AddressReason::PortOutOfRange)),
     }
 }
 
