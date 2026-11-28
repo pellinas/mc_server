@@ -52,9 +52,11 @@ impl TcpClient {
                             msg = ?response.error,
                             "Server processed request but returned failure status"
                         );
-                    } else {
-                        info!("Request processed successfully")
+                        return Err(Error::ErrorDaemonResponse {
+                            message: daemon_message(response.error),
+                        });
                     }
+                    info!("Request processed successfully");
                     Ok(response)
                 }
                 Err(e) => {
@@ -71,5 +73,31 @@ impl TcpClient {
                 address: self.address.clone(),
             })
         }
+    }
+}
+
+/// Mensaje del daemon recortado; si falta o esta vacio, un texto por defecto.
+fn daemon_message(error: Option<String>) -> String {
+    match error.as_deref().map(str::trim) {
+        Some(m) if !m.is_empty() => m.to_string(),
+        _ => "daemon reported a failure without details".to_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::daemon_message;
+
+    const DEFAULT: &str = "daemon reported a failure without details";
+
+    #[test]
+    fn daemon_message_defaults_when_missing_or_blank() {
+        assert_eq!(daemon_message(None), DEFAULT);
+        assert_eq!(daemon_message(Some("  ".into())), DEFAULT);
+    }
+
+    #[test]
+    fn daemon_message_is_trimmed() {
+        assert_eq!(daemon_message(Some(" x ".into())), "x");
     }
 }

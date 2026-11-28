@@ -37,6 +37,8 @@ pub enum Error {
     ErrorConnectionClosed { address: String },
     #[error("failed to initialize logger")]
     ErrorBuildingLogger(#[from] tracing::subscriber::SetGlobalDefaultError),
+    #[error("{message}")]
+    ErrorDaemonResponse { message: String },
     #[error("invalid daemon address '{value}': {reason}")]
     ErrorInvalidAddress {
         value: String,
@@ -57,6 +59,7 @@ impl Error {
             | Error::ErrorSendingMessage { .. }
             | Error::ErrorReadingResponse { .. }
             | Error::ErrorConnectionClosed { .. }
+            | Error::ErrorDaemonResponse { .. }
             | Error::ErrorBuildingLogger(_) => EXIT_FAILURE,
         }
     }
@@ -81,6 +84,7 @@ impl Error {
             | Error::ErrorSendingMessage { .. }
             | Error::ErrorReadingResponse { .. }
             | Error::ErrorConnectionClosed { .. }
+            | Error::ErrorDaemonResponse { .. }
             | Error::ErrorBuildingLogger(_) => None,
         }
     }
@@ -191,5 +195,20 @@ mod tests {
         let m = e.to_string();
         assert!(m.contains("'foo'"), "{m}");
         assert!(m.chars().next().is_some_and(|c| c.is_lowercase()), "{m}");
+    }
+}
+
+#[cfg(test)]
+mod daemon_response_tests {
+    use super::*;
+
+    #[test]
+    fn daemon_response_shows_only_the_daemon_message() {
+        let e = Error::ErrorDaemonResponse {
+            message: "boom".into(),
+        };
+        assert_eq!(e.to_string(), "boom");
+        assert_eq!(e.exit_code(), EXIT_FAILURE);
+        assert!(e.hint().is_none());
     }
 }

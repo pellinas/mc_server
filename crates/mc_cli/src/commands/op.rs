@@ -15,23 +15,19 @@ pub async fn run(address: &str, player: String, op: bool) -> Result<()> {
     )
     .await?;
 
-    if response.success {
-        match response.data {
-            ResponsePayload::OpResult(op) => {
-                println!("\n");
-                println!("  {}", "Minecraft Server Status".green().bold());
-                println!("  {}", "─".repeat(30).dimmed());
+    match response.data {
+        ResponsePayload::OpResult(op) => {
+            println!("\n");
+            println!("  {}", "Minecraft Server Status".green().bold());
+            println!("  {}", "─".repeat(30).dimmed());
 
-                println!("  Player: {}", op.player);
-                println!("  Action: {}", if op.op { "Op" } else { "Deop" });
+            println!("  Player: {}", op.player);
+            println!("  Action: {}", if op.op { "Op" } else { "Deop" });
 
-                println!("  {}", "─".repeat(30).dimmed());
-                println!();
-            }
-            _ => tracing::error!("Server returned invalid response."),
+            println!("  {}", "─".repeat(30).dimmed());
+            println!();
         }
-    } else {
-        tracing::error!("Error: {}", response.error.unwrap_or_default());
+        _ => tracing::error!("Server returned invalid response."),
     }
 
     Ok(())
