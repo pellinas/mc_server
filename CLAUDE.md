@@ -37,7 +37,7 @@ cargo test --workspace
 
 Los lints están definidos una sola vez en `[workspace.lints]` del `Cargo.toml` raíz y cada crate los hereda con `[lints] workspace = true`. Para silenciar un lint concreto usa `#[allow(clippy::…)]` en el sitio, con un comentario del motivo; no lo quites del workspace. `unsafe_code` está denegado: cualquier `unsafe` nuevo necesita `#[allow(unsafe_code)]` y un comentario `// SAFETY:`.
 
-The daemon and CLI both call `McConfig::new()` at startup, so the CLI must be run from a working directory where the same config layer resolves (see Configuration below). The CLI's `--address` flag (default `0.0.0.0:8080`) is currently **ignored** — the address comes from `cfg.client.get_addr()`. If you want a different daemon address, set it via config, not the flag.
+The daemon and CLI both call `McConfig::new()` at startup, so the CLI must be run from a working directory where the same config layer resolves (see Configuration below). The CLI's `--address` / `-a` flag is optional: if given, it takes priority over the `[client]` config and is validated as `host:port` (hostnames allowed, IPv6 only in brackets, port 1-65535) before any connection is attempted; without it the address comes from `cfg.client.get_addr()`. Example: `cargo run -p mc_cli -- --address 127.0.0.1:7110 status`.
 
 ## Architecture
 
