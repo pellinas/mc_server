@@ -4,4 +4,5 @@ mod client;
 pub mod commands;
 pub mod error;
 mod models;
+pub mod report;
 mod utils;

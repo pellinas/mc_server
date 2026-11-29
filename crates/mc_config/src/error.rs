@@ -2,7 +2,7 @@ use thiserror::Error as ThisError;
 
 #[derive(Debug, ThisError)]
 pub enum Error {
-    #[error("Error trying to build the config object: {0}")]
+    #[error("failed to build config")]
     ErrorBuildingConfigFile(#[from] config::ConfigError),
 }
 

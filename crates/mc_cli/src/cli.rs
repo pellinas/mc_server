@@ -4,6 +4,7 @@ use clap::{Parser, Subcommand};
 #[command(name = "mc")]
 #[command(version = "0.1")]
 #[command(about = "Cli for mc_server daemon")]
+#[command(arg_required_else_help = true)]
 pub struct Cli {
     #[arg(short, long)]
     pub verbose: bool,
