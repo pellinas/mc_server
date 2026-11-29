@@ -9,10 +9,12 @@ working_dir = "/app/server"
 jar = "server.jar"
 nogui = true
 auto_eula = true
+# public_address = "mc.example.com"
 
 [client]
-host = "0.0.0.0"
+host = "127.0.0.1"
 port = 7110
 
 [daemon]
+bind = "0.0.0.0:7110"
 orphan_policy = "refuse"

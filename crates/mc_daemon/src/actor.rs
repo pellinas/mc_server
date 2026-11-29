@@ -1,15 +1,15 @@
 use crate::utils::wait_for_state;
-use mc_config::McConfig;
+use mc_config::{McConfig, ServerCfg};
 use mc_process::server::ServerProcess;
 use mc_types::server::{event::ServerEvent, state::ServerState};
-use mc_types::tcp::schemas::Op;
+use mc_types::tcp::schemas::{Op, StartData};
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Duration, timeout};
 use tracing::{debug, info, warn};
 
 pub enum DaemonCommand {
-    Start(oneshot::Sender<Result<(String, String), String>>),
+    Start(oneshot::Sender<Result<StartData, String>>),
     Stop(oneshot::Sender<Result<String, String>>),
     Status(oneshot::Sender<ServerState>),
     Op(oneshot::Sender<Result<(), String>>, Op),
@@ -42,7 +42,7 @@ pub fn spawn_actor(cfg: McConfig, mut rx: mpsc::Receiver<DaemonCommand>) {
 
 async fn start(
     srv: &mut ServerProcess,
-    reply: oneshot::Sender<Result<(String, String), String>>,
+    reply: oneshot::Sender<Result<StartData, String>>,
     cfg: &McConfig,
 ) {
     match srv.start().await {
@@ -52,7 +52,7 @@ async fn start(
         Ok(_) => {
             let state_rx = srv.state();
             let version_rx = srv.version();
-            let address = cfg.client.get_addr();
+            let server_cfg = cfg.server.clone();
             let kill = srv.kill_handle();
             let start_timeout = cfg.daemon.start_timeout_secs;
             let force_timeout = cfg.daemon.force_kill_timeout_secs;
@@ -70,7 +70,7 @@ async fn start(
                 };
 
                 let final_response = match wait_result {
-                    Ok(Ok(())) => Ok((version, address)),
+                    Ok(Ok(())) => Ok(start_data(&server_cfg, version)),
                     Ok(Err(e)) => Err(e.to_string()),
                     Err(_) => {
                         warn!("start timed out after {start_timeout}s, escalating to force-kill");
@@ -234,5 +234,34 @@ async fn op(srv: &mut ServerProcess, reply: oneshot::Sender<Result<(), String>>,
         Err(_) => {
             let _ = reply.send(Err("Error sending Command.".to_string()));
         }
+    }
+}
+
+/// Datos de la respuesta de `Start`: solo salen de `[server]`, nunca de `[client]`.
+pub(crate) fn start_data(server: &ServerCfg, version: String) -> StartData {
+    StartData {
+        version,
+        public_address: server.public_address.clone(),
+        minecraft_port: server.healthcheck_port,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn start_data_uses_server_cfg() {
+        let mut cfg = McConfig::default();
+        cfg.server.public_address = Some("mc.example.com".to_string());
+        cfg.server.healthcheck_port = 25570;
+
+        let data = start_data(&cfg.server, "1.21".to_string());
+        assert_eq!(data.public_address.as_deref(), Some("mc.example.com"));
+        assert_eq!(data.minecraft_port, 25570);
+        assert_eq!(data.version, "1.21");
+
+        cfg.server.public_address = None;
+        assert_eq!(start_data(&cfg.server, "1.21".into()).public_address, None);
     }
 }

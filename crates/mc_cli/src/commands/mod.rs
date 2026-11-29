@@ -34,7 +34,8 @@ mod tests {
         assert_eq!(payload_kind(&status), "status");
         let start = ResponsePayload::Start(StartData {
             version: "1".into(),
-            address: "a:1".into(),
+            public_address: None,
+            minecraft_port: 25565,
         });
         assert_eq!(payload_kind(&start), "start");
         assert_eq!(
@@ -42,5 +43,27 @@ mod tests {
             "message"
         );
         assert_eq!(payload_kind(&ResponsePayload::None), "empty");
+    }
+
+    #[test]
+    fn start_payload_roundtrip() {
+        use mc_types::tcp::protocol::TcpResponse;
+        for public_address in [Some("mc.example.com".to_string()), None] {
+            let resp = TcpResponse::ok_with(ResponsePayload::Start(StartData {
+                version: "1.21".into(),
+                public_address: public_address.clone(),
+                minecraft_port: 25570,
+            }));
+            let json = serde_json::to_string(&resp).expect("serialize");
+            let back: TcpResponse = serde_json::from_str(&json).expect("deserialize");
+            match back.data {
+                ResponsePayload::Start(s) => {
+                    assert_eq!(s.version, "1.21");
+                    assert_eq!(s.public_address, public_address);
+                    assert_eq!(s.minecraft_port, 25570);
+                }
+                other => panic!("expected Start, got {}", payload_kind(&other)),
+            }
+        }
     }
 }

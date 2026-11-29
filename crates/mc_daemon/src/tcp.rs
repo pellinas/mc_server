@@ -1,18 +1,22 @@
 use crate::actor::DaemonCommand;
 use futures::{SinkExt, StreamExt};
 use mc_types::tcp::protocol::{ResponsePayload, TcpRequest, TcpResponse};
-use mc_types::tcp::schemas::StartData;
+
+use anyhow::Context;
+use std::net::SocketAddr;
 use std::time::Duration;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::codec::{Framed, LinesCodec};
 use tracing::{error, info};
 
-pub async fn server_loop(addr: &str, tx: mpsc::Sender<DaemonCommand>) -> anyhow::Result<()> {
-    let listener = TcpListener::bind(addr).await?;
+pub async fn server_loop(addr: SocketAddr, tx: mpsc::Sender<DaemonCommand>) -> anyhow::Result<()> {
+    let listener = TcpListener::bind(addr)
+        .await
+        .with_context(|| format!("no se pudo escuchar en {addr} ([daemon] bind)"))?;
     #[cfg(windows)]
     deny_socket_inheritance(&listener)?;
-    info!("daemon TCP listening on {}", addr);
+    info!("daemon TCP listening on {}", listener.local_addr()?);
 
     loop {
         tokio::select! {
@@ -132,8 +136,8 @@ async fn process_request(
             let (reply_tx, reply_rx) = oneshot::channel();
             tx.send(DaemonCommand::Start(reply_tx)).await.ok();
             match reply_rx.await? {
-                Ok((version, address)) => Ok(serde_json::to_string(&TcpResponse::ok_with(
-                    ResponsePayload::Start(StartData { version, address }),
+                Ok(data) => Ok(serde_json::to_string(&TcpResponse::ok_with(
+                    ResponsePayload::Start(data),
                 ))?),
                 Err(e) => Ok(serde_json::to_string(&TcpResponse::error(&e))?),
             }
