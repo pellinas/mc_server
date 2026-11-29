@@ -18,10 +18,10 @@ async fn main() -> anyhow::Result<()> {
     recovery::run(&cfg.server.working_dir, cfg.daemon.orphan_policy)?;
 
     let (tx, rx) = mpsc::channel::<DaemonCommand>(32);
-    let addr = cfg.client.get_addr();
+    let addr = cfg.daemon.bind;
 
     actor::spawn_actor(cfg, rx);
-    tcp::server_loop(&addr, tx).await?;
+    tcp::server_loop(addr, tx).await?;
 
     Ok(())
 }
