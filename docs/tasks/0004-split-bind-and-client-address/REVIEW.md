@@ -1,0 +1,15 @@
+VEREDICTO: APROBADO
+
+## Hallazgos
+| Severidad (bloqueante/alta/media/baja) | fichero:línea | Problema | Arreglo propuesto |
+|---|---|---|---|
+| baja | crates/mc_daemon/tests/no_client_cfg.rs:26 | La comprobación de CA8 es un `contains(".client")` sobre el texto. No detecta otras formas de leer `[client]`, como desestructurar (`let McConfig { client, .. } = cfg;`) o `ClientCfg` pasado por parámetro. Además daría falsos positivos con nombres como `.client_count`. | Comprobar también que no aparecen `ClientCfg` ni `client,`/`client:` en patrones de `McConfig`. Otra opción: buscar `cfg.client` / `.client` seguido de un carácter que no sea identificador. Sirve como red de seguridad; no bloquea. |
+| baja | crates/mc_cli/src/commands/start.rs:75 | Si `daemon_addr` empieza por `[` pero no tiene `]` (p. ej. `[::1:7110`, que solo puede llegar por `[client]` porque `--address` se valida antes), se cae a la rama `rsplit_once` y sale `[[::1]:25565`. Es un caso defensivo y no lo exige ningún CA. | En la rama `else if`, envolver en corchetes solo si `h` no empieza por `[`. Otra opción: devolver `daemon_addr` sin tocar cuando falte el `]`. Añadir el caso al test `fallback_uses_daemon_host_and_minecraft_port`. |
+| baja | crates/mc_daemon/tests/bind_addr.rs:119 | El directorio temporal solo se borra al final del test. Si una aserción falla antes, queda `mc_daemon_bind_<pid>_<port>` en `%TEMP%`. | Mover el `remove_dir_all` a un `Drop`, en el mismo `Guard` o en uno propio para el directorio, igual que el guard del proceso. |
+| baja | crates/mc_cli/src/commands/start.rs:27 | `public_address` (y `version`, como ya pasaba antes) se imprimen tal cual vienen del daemon. Un daemon remoto malicioso al que se conecte con `--address` podría meter secuencias de control ANSI en la terminal. Es una situación que ya existía y TASK.md excluye validar `public_address`. | Fuera de alcance. Si se quiere endurecer, en una tarea futura se pueden filtrar los caracteres de control (`char::is_control`) antes de pintar las cadenas que vienen del daemon. |
+
+## Comentarios generales (opcional, máx. 5 líneas)
+He comprobado CA1-CA9: `SocketAddr` con default sin `parse`, error con la clave `daemon.bind`, `bind` desacoplado de `[client]` (con test contra el binario real), valores de prod/dev cargados por `include_str!`, función pura con IPv6 entre corchetes, etiqueta `Connect from Minecraft`, y doc-comments y CLAUDE.md actualizados.
+Pasar `&ServerCfg` a `start_data` en vez de `&McConfig` mejora el plan: el tipo ya impide leer `[client]`.
+He ejecutado `cargo fmt --check`, `clippy -D warnings` y `cargo test --workspace`, y todo está en verde. No hay `unwrap` nuevos fuera de tests, no hay dependencias nuevas y el patrón oneshot del actor no cambia.
+Aviso para el humano (riesgo ya recogido en PLAN.md): quien tenga `[client] host = "0.0.0.0"` en un `local.toml` u OS config para exponer el daemon pasará a escuchar solo en `127.0.0.1:7110`. Además, un `[daemon] bind` mal escrito hace fallar también el CLI.
