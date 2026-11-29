@@ -15,4 +15,5 @@ host = "127.0.0.1"
 port = 7110
 
 [daemon]
+bind = "127.0.0.1:7110"
 orphan_policy = "kill"
