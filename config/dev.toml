@@ -9,6 +9,7 @@ working_dir = "./runtime/server"
 jar = "server.jar"
 nogui = true
 auto_eula = true
+# public_address = "mc.example.com"
 
 [client]
 host = "127.0.0.1"
