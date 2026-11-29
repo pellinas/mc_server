@@ -66,7 +66,7 @@ Transitions are driven by parsed log events (`ServerEvent::Starting`, `Ready`, `
 
 ## Configuration
 
-`config/dev.toml` and `config/prod.toml` are checked in. `config/local.toml` is git-ignored and overrides both. Env vars use the `APP__` prefix with `__` as the section separator: `APP__SERVER__PORT=…`, `APP__JAVA__XMX=4G`, etc. The `[client]` section configures **both** the daemon's bind address and the CLI's connect address — they share one socket pair.
+`config/dev.toml` and `config/prod.toml` are checked in. `config/local.toml` is git-ignored and overrides both. Env vars use the `APP__` prefix with `__` as the section separator: `APP__SERVER__PORT=…`, `APP__JAVA__XMX=4G`, etc. Three separate settings cover addresses: `[daemon] bind` (a `SocketAddr`, `APP__DAEMON__BIND`) is where the daemon listens, default `127.0.0.1:7110` and `0.0.0.0:7110` in prod/Docker; `[client] host/port` is where the CLI connects (the daemon never reads it); `[server] public_address` (optional free text, `APP__SERVER__PUBLIC_ADDRESS`) is what `mc start` shows as the address to use in Minecraft. The daemon reads `public_address` and sends it, with `server.healthcheck_port`, in the `Start` response (`StartData`); if it is missing the CLI shows `<host it connected to>:<healthcheck_port>`.
 
 ## Conventions
 
